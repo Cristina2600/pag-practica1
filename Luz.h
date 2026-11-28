@@ -29,6 +29,10 @@ namespace PAG
             glm::vec3 _direccion = glm::vec3(0.0f, 0.0f, -1.0f); // direccional y foco
             float     _gamma     = 30.0f;                        // foco: angulo de apertura (grados)
             float     _s         = 8.0f;                         // foco: exponente de bordes suaves
+            // Atenuacion con la distancia: 1 / (kc + kl*d + kq*d^2). Por defecto 1, 0, 0 = sin atenuacion
+            float     _kc        = 1.0f;
+            float     _kl        = 0.0f;
+            float     _kq        = 0.0f;
 
         public:
             Luz () = default;
@@ -43,6 +47,9 @@ namespace PAG
             const glm::vec3& getDireccion () const{ return _direccion; }
             float getGamma () const               { return _gamma; }
             float getS () const                   { return _s; }
+            float getKc () const                  { return _kc; }
+            float getKl () const                  { return _kl; }
+            float getKq () const                  { return _kq; }
 
             void setTipo (TipoLuz t)                    { _tipo = t; }
             void setEncendida (bool e)                  { _encendida = e; }
@@ -53,13 +60,15 @@ namespace PAG
             void setDireccion (const glm::vec3& d)      { _direccion = d; }
             void setGamma (float g)                     { _gamma = g; }
             void setS (float s)                         { _s = s; }
+            void setAtenuacion (float kc, float kl, float kq) { _kc = kc; _kl = kl; _kq = kq; }
 
             // Que atributos tienen sentido segun el tipo (los usara la interfaz y el envio al shader)
-            bool usaIa () const        { return _tipo == TipoLuz::Ambiente; }
-            bool usaIdIs () const      { return _tipo != TipoLuz::Ambiente; }
-            bool usaPosicion () const  { return _tipo == TipoLuz::Puntual || _tipo == TipoLuz::Foco; }
-            bool usaDireccion () const { return _tipo == TipoLuz::Direccional || _tipo == TipoLuz::Foco; }
-            bool usaCono () const      { return _tipo == TipoLuz::Foco; }
+            bool usaIa () const          { return _tipo == TipoLuz::Ambiente; }
+            bool usaIdIs () const        { return _tipo != TipoLuz::Ambiente; }
+            bool usaPosicion () const    { return _tipo == TipoLuz::Puntual || _tipo == TipoLuz::Foco; }
+            bool usaDireccion () const   { return _tipo == TipoLuz::Direccional || _tipo == TipoLuz::Foco; }
+            bool usaCono () const        { return _tipo == TipoLuz::Foco; }
+            bool usaAtenuacion () const  { return usaPosicion(); }   // las que tienen posicion
     };
 }
 

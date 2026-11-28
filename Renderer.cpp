@@ -620,7 +620,7 @@ void Renderer::creaTriangulo ()
      * sus datos. Los calculos de iluminacion se hacen en espacio de VISION, asi que
      * posicion y direccion pasan del mundo a la vision aqui, en C++.
      */
-    void Renderer::aplicaLuz (const Luz& l, const glm::mat4& vista)
+        void Renderer::aplicaLuz (const Luz& l, const glm::mat4& vista)
     {
         if (!_shaderProgram->activarSubrutina(GL_FRAGMENT_SHADER, nombreSubrutina(l.getTipo())))
         {
@@ -647,6 +647,11 @@ void Renderer::creaTriangulo ()
         _shaderProgram->setUniform("uDireccionLuz", direccionVision);
         _shaderProgram->setUniform("uCosGamma", glm::cos(glm::radians(l.getGamma())));
         _shaderProgram->setUniform("uS", l.getS());
+
+        // Atenuacion con la distancia
+        _shaderProgram->setUniform("uKc", l.getKc());
+        _shaderProgram->setUniform("uKl", l.getKl());
+        _shaderProgram->setUniform("uKq", l.getKq());
     }
 
     /**

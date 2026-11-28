@@ -123,6 +123,23 @@ namespace PAG
                 cambio = true;
             }
         }
+                if (luz.usaAtenuacion())
+        {
+            float kc = luz.getKc();
+            float kl = luz.getKl();
+            float kq = luz.getKq();
+
+            bool cambioAtenuacion = false;
+            cambioAtenuacion |= ImGui::DragFloat("kc (constante)",   &kc, 0.01f,  0.01f, 10.0f);
+            cambioAtenuacion |= ImGui::DragFloat("kl (lineal)",      &kl, 0.005f, 0.0f,  5.0f);
+            cambioAtenuacion |= ImGui::DragFloat("kq (cuadratica)",  &kq, 0.001f, 0.0f,  5.0f);
+
+            if (cambioAtenuacion)
+            {
+                luz.setAtenuacion(kc, kl, kq);
+                cambio = true;
+            }
+        }
         if (luz.usaDireccion())
         {
             glm::vec3 dir = luz.getDireccion();
