@@ -451,3 +451,84 @@ Material > Visualizacion con un selector "Color alambre" (rojo por defecto):
 `PAG::ModoVisualizacion` y sigue siendo propietario de los modelos, la cámara y el shader program.
 `PAG::GUI` compone las tres ventanas de contenido (`ModelWindow`, `TransformWindow` y `MaterialWindow`), que
 notifican a los `Listener` mediante `WindowType`.
+
+
+
+
+# Práctica 8: Iluminación y sombreado
+
+## Cambios realizados respecto a la Práctica 7
+
+- Hemos introducido un nuevo enum para los tipos de luces introducidos en esta práctica, y nueva clase `Luz`.
+  Tendrá todos los datos posibles de una luz (`Ia`, `Id`, `Is`, posición, dirección, ángulo `gamma`,
+  exponente `s` y coeficientes de atenuación `kc`, `kl` y `kq`). 
+- En la clase `Renderer` guardaremos un vector que contenga objetos de la clase luz
+- Ahora será la clase `Model` quien envie al shader los vectores normales en lugar de colores por vértice ya que el color sale  del material.
+- Hemos creado un nuevo shader `pag08-vs.glsl` y `pag08-fs.glsl`: hemos implementado el modelo de Phong en espacio de visión, y una subrutina por tipo de luz.
+- `Renderer::refrescar` lo que hacemos es realizar una pasada por luz que añadamos y luego se unifican mediante blending, este proceso se divide en `aplicaLuz` (configura el shader para una luz) y `dibujaModelos` (dibuja la geometría).
+- Para poder realizar este proceso necesitabamos el uso de opengl en blender`Renderer::inicializarOpenGL` activa `GL_BLEND` y `glDepthFunc(GL_LEQUAL)`.
+- `WindowType` añade `LightAdd`, `LightRemove` y `LightModify` para manejar todos los botones de la ventana correspondiente.
+- Nueva clase `LightWindow`, que rellena la sección **Luces** del panel: lista, alta, baja y edición de luces.
+- Mejora de la colocación de modelos (sustituye al reparto de la Práctica 6): cuadrícula 3x3 y modelos normalizados
+  (ver apartados extra).
+
+## Decisiones de diseño
+
+- Siguiendo las recomendaciones del guion tenemos una clase completa dedicada a la luz para así poder cambiar los tipos de luces en tiempo de ejecucion y poder mantener las luces anteriores a los cambios
+- **`aplicaLuz` y `dibujaModelos` separadas**: debemos combinar ambas en cada vuelta al bucle decidido por renderer quien define el orden.
+-Hemos implementado la normal orientada al observador y la inversa si es una cara trasera, siguiendo el modelo de bumo mapping
+- **Dirección nula protegida**: si la dirección de la luz es (0, 0, 0), `Renderer` usa (0, 0, -1) para que no haya luces extrañas o nulas
+
+## Apartados extra
+
+### 1. Cuadrícula 3x3 y modelos normalizados
+
+Los modelos se cargaban demasiado cerca unos de otros y podían cortarse entre sí. Ahora:
+
+- Cada modelo se **normaliza** al cargarlo: se escala y centra en el origen para que quepa en una esfera de
+  diámetro 1. La escala es uniforme, así que no modifica la dirección de las normales.
+- Se colocan en una **cuadrícula de 3x3** en el plano XY. Cuando se llena una capa, las siguientes se apilan hacia
+  atrás en el eje Z, con el mismo reparto en X e Y. Al eliminar un modelo, su hueco se reutiliza (`_huecoModelo`,
+  `primerHuecoLibre`).
+
+### 2. Orientación de la normal y reflexión como en las diapositivas
+
+`normalVisible()` invierte la normal en las caras traseras y `difusaYEspecular` usa `max()` en las reflexiones
+difusa y especular, igual que los ejemplos de las diapositivas.
+
+### 3. Panel único de la interfaz
+
+La sección **Luces**, que en la práctica 7 era un marcador, se completa con `LightWindow`, manteniendo la
+organización en un único panel de secciones desplegables.
+
+### 4. Atenuación con la distancia
+
+Una fuente de luz real pierde intensidad con la distancia. Se ha añadido la atenuación clásica, que multiplica la
+reflexión difusa y la especular de las luces **puntual** y **foco**:
+
+```
+atenuacion = 1 / (kc + kl · d + kq · d²)
+```
+
+donde `d` es la distancia del fragmento a la luz y `kc`, `kl` y `kq` son los coeficientes constante, lineal y
+cuadrático. Detalles de la implementación:
+
+- `Luz` guarda `kc`, `kl` y `kq` (por defecto `1, 0, 0`, que da un factor 1 y deja la imagen exactamente como
+  sin atenuación) y `usaAtenuacion()` indica cuándo tiene sentido: solo en puntual y foco. La luz **direccional**
+  no se atenúa (sus rayos son paralelos, como si la fuente estuviera infinitamente lejos) ni la **ambiente**
+  (no tiene posición).
+- `Renderer::aplicaLuz` envía los tres coeficientes con `setUniform`, y el fragment shader calcula la distancia con
+  `length(uPosicionLuz - posicionVision)`. La distancia se mide en espacio de visión, que es una transformación
+  rígida del mundo: conserva las distancias.
+- La atenuación no se aplica a la reflexión ambiente, porque esta representa luz que ya llega rebotada por toda la
+  escena y no depende de la posición de la fuente.
+- El denominador está protegido con `max(..., 0.0001)` para evitar una división por cero, y la interfaz no permite
+  `kc` menor que 0.01.
+- `LightWindow` muestra tres controles (**kc**, **kl** y **kq**) en las luces puntual y foco.
+- Es un extra: no lo pide el guion de la práctica. Al estar desactivado por defecto, la aplicación se comporta
+  como pide el guion hasta que el usuario cambia los coeficientes. Valores para probar con la escena por defecto:
+  `kc = 1`, `kl = 0.1`, `kq = 0.05`.
+
+## Diagrama de clases
+
+![alt text](UML-P8.png)
