@@ -15,13 +15,15 @@ namespace
      * Como todas las mallas acaban en un unico VAO, los indices de cada malla hay
      * que desplazarlos tantos vertices como ya hubiera
      */
-        void procesarMalla (const aiMesh* malla,
+        bool procesarMalla (const aiMesh* malla,
                         std::vector<GLfloat>& posiciones,
                         std::vector<GLfloat>& normales,
+                        std::vector<GLfloat>& coordTex,
                         std::vector<GLuint>& indices)
     {
         //esto es para ver cuantos vertices hay y desplazarnos todos esos para iniciar la malla 
         const GLuint desplazamiento = static_cast<GLuint>(posiciones.size() / 3);//cuantos triangulos hay
+        const bool tieneUV = malla->HasTextureCoords(0);   // primer juego de UV
 
         for (unsigned int v = 0; v < malla->mNumVertices; ++v)
         {
@@ -44,7 +46,21 @@ namespace
                 normales.push_back(0.0f);
                 normales.push_back(1.0f);
             }
+            // Coordenadas de textura: siempre 2 floats por vertice para que los
+            // tres VBO tengan el mismo numero de vertices
+            if (tieneUV)
+            {
+                const aiVector3D& t = malla->mTextureCoords[0][v];
+                coordTex.push_back(t.x);   // u
+                coordTex.push_back(t.y);   // v
+            }
+            else
+            {
+                coordTex.push_back(0.0f);
+                coordTex.push_back(0.0f);
+            }
         }
+
 
         for (unsigned int f = 0; f < malla->mNumFaces; ++f) //trabajamos las caras que define la malla
         {
@@ -58,6 +74,8 @@ namespace
                 indices.push_back(cara.mIndices[j] + desplazamiento);
             }
         }
+         return tieneUV;
+    
     }
 
         /**
@@ -107,17 +125,22 @@ namespace
         void procesarNodo (const aiNode* nodo, const aiScene* escena,
                        std::vector<GLfloat>& posiciones,
                        std::vector<GLfloat>& normales,
-                       std::vector<GLuint>& indices)
+                       std::vector<GLfloat>& coordTex,
+                       std::vector<GLuint>& indices,
+                        bool& tieneCoordTex)
     {
         for (unsigned int i = 0; i < nodo->mNumMeshes; ++i)
         {
-            procesarMalla(escena->mMeshes[nodo->mMeshes[i]], posiciones, normales, indices);
+            if (procesarMalla(escena->mMeshes[nodo->mMeshes[i]],posiciones, normales, coordTex, indices))
+            {
+                tieneCoordTex = true;
+            }
         }
         for (unsigned int i = 0; i < nodo->mNumChildren; ++i)
         {
-            procesarNodo(nodo->mChildren[i], escena, posiciones, normales, indices);
-        }
+                procesarNodo(nodo->mChildren[i], escena, posiciones, normales, coordTex, indices, tieneCoordTex);        }
     }
+    
 }
 
 namespace PAG
@@ -132,8 +155,9 @@ namespace PAG
      * El VAO se activa PRIMERO: todo lo que se configura despues queda grabado en el.
      */
         void Model::crearBuffers (const std::vector<GLfloat>& posiciones,
-                              const std::vector<GLfloat>& normales,
-                              const std::vector<GLuint>& indices)
+                          const std::vector<GLfloat>& normales,
+                          const std::vector<GLfloat>& coordTex,
+                          const std::vector<GLuint>& indices)
     {
         liberar();  // por si el modelo ya tenia geometria
 
@@ -156,6 +180,14 @@ namespace PAG
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(GLfloat), nullptr);
         glEnableVertexAttribArray(1);
 
+         // Atributo 2: coordenadas de textura (u, v)
+        glGenBuffers(1, &idVBOCoordTex);
+        glBindBuffer(GL_ARRAY_BUFFER, idVBOCoordTex);
+        glBufferData(GL_ARRAY_BUFFER, coordTex.size() * sizeof(GLfloat),
+                     coordTex.data(), GL_STATIC_DRAW);
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(GLfloat), nullptr);
+        glEnableVertexAttribArray(2);
+
         // Indices (el VAO recuerda este IBO)
         glGenBuffers(1, &idIBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, idIBO);
@@ -174,8 +206,13 @@ namespace PAG
                                             0.0f, 0.0f, 1.0f,
                                             0.0f, 0.0f, 1.0f };
         std::vector<GLuint> indices     = { 0, 1, 2 };
+        std::vector<GLfloat> coordTex = { 0.0f, 0.0f,    // vertice 0 (abajo izquierda)
+                                          1.0f, 0.0f,    // vertice 1 (abajo derecha)
+                                          0.5f, 1.0f };  // vertice 2 (arriba centro)
 
-        crearBuffers(posiciones, normales, indices);
+        crearBuffers(posiciones, normales, coordTex, indices);
+        _tieneCoordTex = true;
+
     }
 
         void Model::cargarOBJ (const std::string& ruta)
@@ -191,16 +228,25 @@ namespace PAG
 
         std::vector<GLfloat> posiciones;
         std::vector<GLfloat> normales;
+        std::vector<GLfloat> coordTex;
         std::vector<GLuint> indices;
-        procesarNodo(escena->mRootNode, escena, posiciones, normales, indices);
+        bool tieneCoordTex = false;
+        procesarNodo(escena->mRootNode, escena,posiciones, normales, coordTex, indices, tieneCoordTex);
 
         if (indices.empty())
         {
             throw std::runtime_error("El modelo '" + ruta + "' no contiene triangulos");
         }
-        normalizarTamano(posiciones, 1.0f);   // diametro 1, centrado en el origen
-        // Solo si todo ha ido bien se tocan los recursos OpenGL del modelo
-        crearBuffers(posiciones, normales, indices);
+         // Los tres VBO tienen que describir los mismos vertices
+        if (coordTex.size() / 2 != posiciones.size() / 3)
+        {
+            throw std::logic_error("El modelo '" + ruta + "': las coordenadas de textura "
+                                   "no coinciden con el numero de vertices");
+        }
+
+        normalizarTamano(posiciones, 1.0f);
+        crearBuffers(posiciones, normales, coordTex, indices);
+        _tieneCoordTex = tieneCoordTex;   // despues de crearBuffers, que llama a liberar()
     }
 
     /**
@@ -223,8 +269,10 @@ namespace PAG
         if (idVAO != 0)       { glDeleteVertexArrays(1, &idVAO);   idVAO = 0; }
         if (idVBOPos != 0)    { glDeleteBuffers(1, &idVBOPos);     idVBOPos = 0; }
         if (idVBONormal != 0) { glDeleteBuffers(1, &idVBONormal);  idVBONormal = 0; }
+        if (idVBOCoordTex != 0)  { glDeleteBuffers(1, &idVBOCoordTex);   idVBOCoordTex = 0; }
         if (idIBO != 0)       { glDeleteBuffers(1, &idIBO);        idIBO = 0; }
         _numIndices = 0;
+        _tieneCoordTex = false;
     }
 
     /**

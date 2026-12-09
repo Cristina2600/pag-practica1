@@ -37,6 +37,10 @@ namespace PAG
             GLuint idIBO = 0;       // indices de los triangulos
             GLsizei _numIndices = 0;
             GLuint idVBONormal = 0;  // datos: normales (location 1)
+            //coordenadas de las texturas 
+            GLuint idVBOCoordTex = 0;
+            //manejamos las uv de la malla
+            bool _tieneCoordTex = false;
 
             std::string _nombre = "Modelo";
             Transformacion _transformacion;
@@ -45,6 +49,7 @@ namespace PAG
 
             void crearBuffers (const std::vector<GLfloat>& posiciones,
                                const std::vector<GLfloat>& normales,
+                               const std::vector<GLfloat>& coordTex,
                                const std::vector<GLuint>& indices); //estos son los buffers que definen toda la geometria//estos son los buffers que definen toda la geometria
             void actualizarMatrizModelado (); //funcion auxiliar en privado
 
@@ -80,6 +85,8 @@ namespace PAG
 
             const Material& getMaterial () const;
             void setMaterial (const Material& m);
+
+             bool tieneCoordenadasTextura () const { return _tieneCoordTex; }
     };
 }
 
