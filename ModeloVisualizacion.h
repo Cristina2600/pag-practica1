@@ -7,7 +7,8 @@ namespace PAG
     enum class ModoVisualizacion
     {
         Alambre = 0,   // Lo que ya teniamos la malla sin rellenar
-        Solido  = 1    // relleno, color difuso del material
+        Solido  = 1,    // relleno, color difuso del material
+        Textura = 2
     };
 }
 

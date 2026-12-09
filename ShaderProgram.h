@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include <glad/glad.h>
 #include <glm/glm.hpp>
+#include <vector>
 
 namespace PAG
 {
@@ -25,6 +26,8 @@ namespace PAG
             std::string leerFichero (const std::string& ruta);
             GLuint compilarShader (GLenum tipo, const std::string& fuente,
                                    const std::string& etiqueta);
+            //usamos los indices para saber la implementacion de cada subrutina
+            std::vector<GLuint> _subrutinasFS;
 
         public:
             ShaderProgram () = default;
@@ -45,15 +48,19 @@ namespace PAG
             /// Ubicacion de un uniform dentro de este programa
             GLint getUniformLocation (const std::string& nombre) const;
 
-            /// Envian un uniform al programa. El programa debe estar activo (glUseProgram).
             /// Si el shader no tiene ese uniform, OpenGL lo ignora sin error.
             void setUniform (const std::string& nombre, float v) const;
             void setUniform (const std::string& nombre, const glm::vec3& v) const;
             void setUniform (const std::string& nombre, const glm::mat3& m) const;
             void setUniform (const std::string& nombre, const glm::mat4& m) const;
+            void setUniform (const std::string& nombre, int valor) const;
 
-            //pasando el nombre de la subrutina, activamoms su implementacion
-            bool activarSubrutina (GLenum tipoShader, const std::string& nombre) const;
+            //elige la implementacion de la subrutina
+            bool activarSubrutina (GLenum tipoShader, const std::string& nombreUniform,
+                                   const std::string& nombreImplementacion);
+
+            // Enviamos todos los indices a la gpu
+            void aplicarSubrutinas (GLenum tipoShader) const;
 
             bool estaCargado () const;
 

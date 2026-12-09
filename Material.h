@@ -1,15 +1,17 @@
 #ifndef MATERIAL_H
 #define MATERIAL_H
 
+#include <string>
 #include <glm/glm.hpp>
 
 namespace PAG
 {
     /**
      * @brief Propiedades de material de un modelo: colores ambiente, difuso y
-     *        especular, y exponente especular (brillo).
-     *        Solo contiene tipos por valor, asi que las operaciones de copia
-     *        generadas por el compilador son correctas (regla del cero).
+     *        especular, exponente especular (brillo) y, opcionalmente, la textura.
+     *        Solo contiene tipos por valor (la textura se guarda como un nombre, no
+     *        como el recurso de GPU), asi que las operaciones de copia generadas por
+     *        el compilador son correctas (regla del cero).
      */
     class Material
     {
@@ -18,6 +20,7 @@ namespace PAG
             glm::vec3 _difuso    = glm::vec3(0.8f);
             glm::vec3 _especular = glm::vec3(1.0f);
             float _exponente     = 32.0f;
+            std::string _textura;   // clave de la textura en la biblioteca del Renderer ("" = sin textura)
 
         public:
             Material () = default;
@@ -35,6 +38,11 @@ namespace PAG
             void setDifuso (const glm::vec3& c)    { _difuso = c; }
             void setEspecular (const glm::vec3& c) { _especular = c; }
             void setExponente (float e)            { _exponente = e; }
+
+            // Textura: el Material solo guarda su nombre; el dueño es el Renderer
+            const std::string& getTextura () const { return _textura; }
+            void setTextura (const std::string& t) { _textura = t; }
+            bool tieneTextura () const             { return !_textura.empty(); }
     };
 }
 

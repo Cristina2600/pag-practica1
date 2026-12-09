@@ -10,7 +10,9 @@
 #include "ModeloVisualizacion.h"
 #include <glm/glm.hpp>
 #include <vector>
+#include <map>
 #include "Luz.h"
+#include "Textura.h"
 
 
 namespace PAG
@@ -56,6 +58,11 @@ namespace PAG
             // Una pasada de iluminacion se reparte en dos pasos: configurar la luz y dibujar los modelos
             void aplicaLuz (const Luz& l, const glm::mat4& vista);
             void dibujaModelos (const glm::mat4& vista, const glm::mat4& vp);
+
+            //atributos para las texturas
+             std::map<std::string, std::unique_ptr<Textura>> _texturas;   // biblioteca, clave = ruta
+            const Textura* texturaDe (const Model& m) const;
+            bool elegirCalculoColor (const std::string& implementacion);
 
 
         public:
@@ -108,6 +115,10 @@ namespace PAG
             int numLuces () const;
             Luz consultaLuz (int indice) const;
             void creaLucesPorDefecto ();   // ambiente + una puntual a cada lado
+            //metodos para las texturas
+            void cargaTextura (const std::string& ruta);
+            void asignaTextura (int indice, const std::string& ruta);
+
         };
 }
 

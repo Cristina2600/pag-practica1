@@ -1,14 +1,13 @@
-
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 
 #include "Renderer.h"
 #include <sstream>
 #include <cstdarg>
-//include necesario para manejar los errores 
+//include necesario para manejar los errores
 #include <stdexcept>
 #include <fstream>
-#include <glm/gtc/type_ptr.hpp> 
+#include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 
 namespace
@@ -98,7 +97,7 @@ namespace PAG
         return luz(indice);
     }
 
- 
+
     /**
      * Escena inicial: una puntual a cada lado de los modelos y una luz ambiente.
      * De momento solo se usa la primera luz, asi que va una puntual primero para
@@ -145,6 +144,8 @@ void Renderer::liberarRecursos ()
     _huecoModelo.clear();
     //liberamos las luces tambien
     _luces.clear();
+    //las texturas se liberan tambien
+    _texturas.clear();
 }
     /**
      * consulta el unico objeto que hay
@@ -167,7 +168,7 @@ void Renderer::liberarRecursos ()
     {
         glClearColor(_bgColor[0], _bgColor[1], _bgColor[2], _bgColor[3]); //aplicamos el clor de fondo que hemos declarado en el cosntructor
         glEnable(GL_DEPTH_TEST); //activamos opengl
-        glEnable ( GL_MULTISAMPLE ); 
+        glEnable ( GL_MULTISAMPLE );
         glDepthFunc(GL_LEQUAL);   // las pasadas repiten la misma profundidad: deben pasar el test
         glEnable(GL_BLEND);       // permite sumar cada pasada al color acumulado
     }
@@ -214,7 +215,7 @@ void Renderer::liberarRecursos ()
         if (alambre)
         {
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            _shaderProgram->activarSubrutina(GL_FRAGMENT_SHADER, "colorAlambre");
+            elegirCalculoColor("colorAlambre");   // CAMBIO P9: antes llamaba directamente a activarSubrutina
             _shaderProgram->setUniform("uColorAlambre", _colorAlambre);
             dibujaModelos(vista, vp);
             return;
@@ -249,9 +250,9 @@ void Renderer::liberarRecursos ()
         if (primeraPasada)
         {
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            if (!_shaderProgram->activarSubrutina(GL_FRAGMENT_SHADER, "sinLuz"))
+            if (!elegirCalculoColor("sinLuz"))   // CAMBIO P9
             {
-                _shaderProgram->activarSubrutina(GL_FRAGMENT_SHADER, "colorSolido");  // pag07
+                elegirCalculoColor("colorSolido");  // pag07
             }
             dibujaModelos(vista, vp);
         }
@@ -259,7 +260,7 @@ void Renderer::liberarRecursos ()
 
     /**
      * Ajusta el viewport cuando cambia el tamaño de la ventana
-     * @note Ahora hemos añadido una proporcion del aspecto para que aunque cambie la pantalla siemore se mantenga en valores proporcionales  
+     * @note Ahora hemos añadido una proporcion del aspecto para que aunque cambie la pantalla siemore se mantenga en valores proporcionales
      */
     void Renderer::redimensionar (int width, int height)
     {
@@ -267,7 +268,7 @@ void Renderer::liberarRecursos ()
 
         if (height != 0) //evitar dividir entre 0
         {
-             _camara.setViewport(width, height); //ahora la cámara recalcula el aspecto 
+             _camara.setViewport(width, height); //ahora la cámara recalcula el aspecto
 
         }
     }
@@ -293,10 +294,10 @@ void Renderer::wakeUp (WindowType t, ...)
         {
             va_list args;
             va_start(args, t); //esto dice, los argumentos variables van despues de t
-            float* color = va_arg(args, float*); //ahora va a tomar el siguiente argumento y lo tomará como un float 
+            float* color = va_arg(args, float*); //ahora va a tomar el siguiente argumento y lo tomará como un float
             va_end(args); //cierras la lista
 
-            cambiarColorFondo(color[0], color[1], color[2]); //llamas a la funcion para que aplique los cambios 
+            cambiarColorFondo(color[0], color[1], color[2]); //llamas a la funcion para que aplique los cambios
             break;
         }
         //ahora añadimos la opcion de cambiar shaders
@@ -344,11 +345,11 @@ void Renderer::wakeUp (WindowType t, ...)
             va_list args;
             va_start(args, t);
             std::string ruta = va_arg(args, const char*);   // copiamos antes de cerrar la lista
-            va_end(args); //hay que cerrar la lista antes de cargar los modelos 
+            va_end(args); //hay que cerrar la lista antes de cargar los modelos
             cargaModelo(ruta);                               // puede lanzar excepcion
             break;
         }
-        case WindowType::ModelDelete: //eliminamos los modelos recorriendo sus indices 
+        case WindowType::ModelDelete: //eliminamos los modelos recorriendo sus indices
         {
             va_list args;
             va_start(args, t);
@@ -356,11 +357,11 @@ void Renderer::wakeUp (WindowType t, ...)
             va_end(args);
             eliminaModelo(indice);                           // lanza out_of_range si el indice no vale
             break;
-        }   
+        }
         case WindowType::ModelTransform:
         {
             va_list args;
-            va_start(args, t); //primero lees toca la lista 
+            va_start(args, t); //primero lees toca la lista
             int indice = va_arg(args, int);
             Transformacion tr;
             tr.posicion.x = static_cast<float>(va_arg(args, double));
@@ -372,7 +373,7 @@ void Renderer::wakeUp (WindowType t, ...)
             tr.escala.x   = static_cast<float>(va_arg(args, double));
             tr.escala.y   = static_cast<float>(va_arg(args, double));
             tr.escala.z   = static_cast<float>(va_arg(args, double));
-            va_end(args); //cierras la lista antes de ejecutar nada 
+            va_end(args); //cierras la lista antes de ejecutar nada
             transformaModelo(indice, tr);   // lanza out_of_range si el indice no vale
             break;
         }
@@ -386,10 +387,14 @@ void Renderer::wakeUp (WindowType t, ...)
             float* dif     = va_arg(args, float*);
             float* esp     = va_arg(args, float*);
             double exp     = va_arg(args, double);
-            Material m(glm::vec3(amb[0], amb[1], amb[2]),
-                    glm::vec3(dif[0], dif[1], dif[2]),
-                    glm::vec3(esp[0], esp[1], esp[2]),
-                    static_cast<float>(exp));
+            // CAMBIO P9: partimos del material que ya tiene el modelo para NO perder
+            // la textura asignada (antes se creaba un Material nuevo, que la borraba).
+            // Se copian los valores ANTES de cerrar la lista.
+            Material m = materialModelo(indice);   // lanza out_of_range si el indice no vale
+            m.setAmbiente(glm::vec3(amb[0], amb[1], amb[2]));
+            m.setDifuso(glm::vec3(dif[0], dif[1], dif[2]));
+            m.setEspecular(glm::vec3(esp[0], esp[1], esp[2]));
+            m.setExponente(static_cast<float>(exp));
             va_end(args);
             asignaMaterial(indice, m);
             break;
@@ -451,20 +456,20 @@ void Renderer::wakeUp (WindowType t, ...)
 
 
 //Ahora vamos a almacenar vertices e indices, esto trabaja con ls CPU
-/** 
- * Método para crear el VAO para el modelo a renderizar 
- * @note No se incluye ninguna comprobación de errores 
+/**
+ * Método para crear el VAO para el modelo a renderizar
+ * @note No se incluye ninguna comprobación de errores
  * @note ahora tendremos las dos versiones inplementadas
- */ 
+ */
 void Renderer::creaModelo ()
 {
 cargaModelo("models/pokemon_sylveon.obj");
 }
 //esto solo aplica color al fragmento sin ningun cálculo de la geometría
-/** 
- * Método para crear, compilar y enlazar el shader program 
- * @note ahora si incluye comprobación de errores 
- */ 
+/**
+ * Método para crear, compilar y enlazar el shader program
+ * @note ahora si incluye comprobación de errores
+ */
 void Renderer::creaShaderProgram (const std::string& nombreBase)
 {
     _shaderProgram->cargar(nombreBase);   // las ubicaciones de los uniforms las gestiona ShaderProgram
@@ -533,7 +538,7 @@ void Renderer::moverCamara (double horizontal, double vertical)
         _huecoModelo.push_back(hueco);
     }
 
- 
+
     /**
      * Carga un OBJ y lo anade a la escena. Si Model::cargarOBJ lanza una excepcion,
      * el modelo local se destruye y NO se anade nada (el vector queda intacto).
@@ -549,29 +554,29 @@ void Renderer::moverCamara (double horizontal, double vertical)
 
         colocarYAnadir(std::move(m));
     }
- 
+
     void Renderer::eliminaModelo (int indice)
     {
         modelo(indice);  // solo para validar el indice (lanza std::out_of_range)
         _modelos.erase(_modelos.begin() + indice);
         _huecoModelo.erase(_huecoModelo.begin() + indice);
     }
- 
+
     void Renderer::transformaModelo (int indice, const Transformacion& t)
     {
         modelo(indice).setTransformacion(t);
     }
- 
+
     int Renderer::numModelos () const
     {
         return static_cast<int>(_modelos.size());
     }
- 
+
     std::string Renderer::nombreModelo (int indice) const
     {
         return modelo(indice).getNombre();
     }
- 
+
     Transformacion Renderer::transformacionModelo (int indice) const
     {
         return modelo(indice).getTransformacion();
@@ -623,9 +628,9 @@ void Renderer::creaTriangulo ()
         void Renderer::aplicaLuz (const Luz& l, const glm::mat4& vista)
     {
         //activa todo
-        if (!_shaderProgram->activarSubrutina(GL_FRAGMENT_SHADER, nombreSubrutina(l.getTipo())))
+        if (!elegirCalculoColor(nombreSubrutina(l.getTipo())))   // CAMBIO P9
         {
-            _shaderProgram->activarSubrutina(GL_FRAGMENT_SHADER, "colorSolido");  // pag07
+            elegirCalculoColor("colorSolido");  // pag07
         }
 
         _shaderProgram->setUniform("uIa", l.getIa());
@@ -679,7 +684,63 @@ void Renderer::creaTriangulo ()
             _shaderProgram->setUniform("uNs", mat.getExponente());
             _shaderProgram->setUniform("uColorDifuso", mat.getDifuso());   // compatibilidad con pag07
 
+            // --- CAMBIO P9: color de partida, textura o material (subrutina elegirColor) ---
+            const Textura* tex = texturaDe(*m);                    // nullptr si no hay que texturizar
+            if (tex != nullptr)
+            {
+                tex->activar(0);                                   // unidad de textura 0
+            }
+            _shaderProgram->setUniform("uTextura", 0);             // el sampler lee la unidad 0
+            _shaderProgram->setUniform("uTexturado", tex != nullptr ? 1 : 0);
+            _shaderProgram->activarSubrutina(GL_FRAGMENT_SHADER, "uniformEleccionColor",
+                                             tex != nullptr ? "colorTextura" : "colorMaterial");
+            _shaderProgram->aplicarSubrutinas(GL_FRAGMENT_SHADER); // todos los indices a la vez
+
             m->dibujar();
         }
+    }
+        /// Carga un PNG en la biblioteca (si ya estaba, no hace nada)
+    void Renderer::cargaTextura (const std::string& ruta)
+    {
+        if (_texturas.count(ruta) > 0)
+        {
+            return;
+        }
+        std::unique_ptr<Textura> t = std::make_unique<Textura>();
+        t->cargar(ruta);                   // si falla lanza y no se anade nada
+        _texturas[ruta] = std::move(t);
+    }
+
+    /// Asigna al material del modelo una textura que ya esta en la biblioteca
+    void Renderer::asignaTextura (int indice, const std::string& ruta)
+    {
+        if (!ruta.empty() && _texturas.count(ruta) == 0)
+        {
+            throw std::invalid_argument("La textura '" + ruta + "' no esta cargada");
+        }
+        Model& m = modelo(indice);         // lanza out_of_range si el indice no vale
+        Material mat = m.getMaterial();
+        mat.setTextura(ruta);
+        m.setMaterial(mat);
+    }
+
+    /// Solo se texturiza en modo Textura, con UV reales y con textura cargada
+    const Textura* Renderer::texturaDe (const Model& m) const
+    {
+        if (_modo != ModoVisualizacion::Textura
+            || !m.tieneCoordenadasTextura()
+            || !m.getMaterial().tieneTextura())
+        {
+            return nullptr;
+        }
+        const auto it = _texturas.find(m.getMaterial().getTextura());
+        return (it == _texturas.end()) ? nullptr : it->second.get();
+    }
+
+    /// Elige la implementacion de la subrutina de color (pag07 y pag08 la llaman igual)
+    bool Renderer::elegirCalculoColor (const std::string& implementacion)
+    {
+        return _shaderProgram->activarSubrutina(GL_FRAGMENT_SHADER, "uMetodoColorElegido",
+                                                implementacion);
     }
 }

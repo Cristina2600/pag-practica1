@@ -87,6 +87,10 @@ namespace PAG
             glDeleteShader(fs);
             throw std::runtime_error("Error al enlazar el shader program:\n" + log);
         }
+        //tenemos que comprobar que haya algun uniform de subrutina
+        GLint tam = 0;
+        glGetProgramStageiv(sp, GL_FRAGMENT_SHADER, GL_ACTIVE_SUBROUTINE_UNIFORMS, &tam);
+        _subrutinasFS.assign(static_cast<size_t>(tam), 0);
 
         idVS = vs;
         idFS = fs;
@@ -113,29 +117,47 @@ namespace PAG
         if (idVS != 0) { glDeleteShader(idVS);  idVS = 0; }
         if (idFS != 0) { glDeleteShader(idFS);  idFS = 0; }
         if (idSP != 0) { glDeleteProgram(idSP); idSP = 0; }
+        _subrutinasFS.clear();
         _ubicaciones.clear();
     }
     
-    bool ShaderProgram::activarSubrutina (GLenum tipoShader, const std::string& nombre) const
+        bool ShaderProgram::activarSubrutina (GLenum tipoShader, const std::string& nombreUniform,
+                                          const std::string& nombreImplementacion)
     {
-        GLuint indice = glGetSubroutineIndex(idSP, tipoShader, nombre.c_str());
-        if (indice == GL_INVALID_INDEX)
+        if (tipoShader != GL_FRAGMENT_SHADER)
         {
-            return false;   // p.ej. pag05, que no tiene subrutinas
+            return false;   // aqui comprobamos que sea del fragment shader si o si
         }
-        glUniformSubroutinesuiv(tipoShader, 1, &indice);
+        // id del indice del uniform
+        const GLint posUniform = glGetSubroutineUniformLocation(idSP, tipoShader, nombreUniform.c_str());
+        if (posUniform == -1)
+        {
+            return false;   // pag05 no tiene subrutinas: no es un error
+        }
+        // id del indice de la implementacion
+        const GLuint indice = glGetSubroutineIndex(idSP, tipoShader, nombreImplementacion.c_str());
+        if (indice == GL_INVALID_INDEX
+            || static_cast<size_t>(posUniform) >= _subrutinasFS.size())
+        {
+            return false;
+        }
+        _subrutinasFS[static_cast<size_t>(posUniform)] = indice;
         return true;
     }
-        GLint ShaderProgram::ubicacion (const std::string& nombre) const
+
+    void ShaderProgram::aplicarSubrutinas (GLenum tipoShader) const
     {
-        auto it = _ubicaciones.find(nombre);
-        if (it != _ubicaciones.end())
+        if (tipoShader == GL_FRAGMENT_SHADER && !_subrutinasFS.empty())
         {
-            return it->second;
+            glUniformSubroutinesuiv(tipoShader, static_cast<GLsizei>(_subrutinasFS.size()),
+                                    _subrutinasFS.data());
         }
-        const GLint loc = glGetUniformLocation(idSP, nombre.c_str());
-        _ubicaciones[nombre] = loc;   // tambien se guarda -1: asi no se vuelve a preguntar
-        return loc;
+    }
+
+    void ShaderProgram::setUniform (const std::string& nombre, int valor) const
+    {
+        const GLint loc = ubicacion(nombre);   // cambia por el nombre real de tu funcion
+        if (loc != -1) { glUniform1i(loc, valor); }
     }
 
     void ShaderProgram::setUniform (const std::string& nombre, float v) const
@@ -156,5 +178,21 @@ namespace PAG
     void ShaderProgram::setUniform (const std::string& nombre, const glm::mat4& m) const
     {
         glUniformMatrix4fv(ubicacion(nombre), 1, GL_FALSE, glm::value_ptr(m));
+    }
+        /**
+     * Ubicacion de un uniform, con cache: solo se pregunta a OpenGL la primera vez.
+     * Se guarda tambien el -1 (uniform que el shader no tiene), y asi los shaders
+     * antiguos como pag05 no repiten la consulta ni dan error.
+     */
+    GLint ShaderProgram::ubicacion (const std::string& nombre) const
+    {
+        const auto it = _ubicaciones.find(nombre);
+        if (it != _ubicaciones.end())
+        {
+            return it->second;
+        }
+        const GLint loc = glGetUniformLocation(idSP, nombre.c_str());
+        _ubicaciones[nombre] = loc;
+        return loc;
     }
 }
