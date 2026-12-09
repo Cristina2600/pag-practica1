@@ -3,7 +3,7 @@
 
 namespace PAG
 {
-    /// Tipos de luz soportados. Los valores son explicitos porque viajaran como int por wakeUp
+    /// Tipos de luz soportados. 
     enum class TipoLuz
     {
         Ambiente    = 0,

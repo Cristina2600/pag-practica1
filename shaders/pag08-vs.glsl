@@ -10,7 +10,7 @@ uniform mat3 matrizNormal;   // transpose(inverse(mat3(MV)))
 // Bloque de interfaz de salida: agrupa lo que se envia al fragment shader
 out SalidaVS
 {
-    vec3 posicionVision;
+    vec3 posicionVision; //esto es en el espacio de vision
     vec3 normalVision;
 } salida;
 

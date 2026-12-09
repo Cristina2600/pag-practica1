@@ -22,16 +22,25 @@ namespace PAG
         private:
             TipoLuz   _tipo      = TipoLuz::Puntual;
             bool      _encendida = true;
+            //esta es la intensidad de la luz
             glm::vec3 _ia        = glm::vec3(0.2f);              // color ambiente
+            //color de la luz para la reflexiva
             glm::vec3 _id        = glm::vec3(0.6f);              // color para reflexion difusa
+            //color para la expecular 
             glm::vec3 _is        = glm::vec3(0.6f);              // color para reflexion especular
+            //posicion de la luz lo usamos para el vector y la distancia
             glm::vec3 _posicion  = glm::vec3(0.0f, 0.0f, 3.0f);  // puntual y foco
+            //hacia donde apunta la luz
             glm::vec3 _direccion = glm::vec3(0.0f, 0.0f, -1.0f); // direccional y foco
+            //angulo que hace el cono, en grados
             float     _gamma     = 30.0f;                        // foco: angulo de apertura (grados)
             float     _s         = 8.0f;                         // foco: exponente de bordes suaves
             // Atenuacion con la distancia: 1 / (kc + kl*d + kq*d^2). Por defecto 1, 0, 0 = sin atenuacion
+            //constante de la tenuacion
             float     _kc        = 1.0f;
+            //termino lineal de la atenuacion
             float     _kl        = 0.0f;
+            //termino cuadrático
             float     _kq        = 0.0f;
 
         public:

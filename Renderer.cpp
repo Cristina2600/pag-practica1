@@ -98,11 +98,8 @@ namespace PAG
         return luz(indice);
     }
 
+ 
     /**
-     * Escena inicial: una luz ambiente y una puntual a cada lado de los modelos,
-     * para poder apreciar el efecto de cada una por separado.
-     */
-        /**
      * Escena inicial: una puntual a cada lado de los modelos y una luz ambiente.
      * De momento solo se usa la primera luz, asi que va una puntual primero para
      * que se aprecie el sombreado. Con multipasada el orden no importara.
@@ -213,7 +210,7 @@ void Renderer::liberarRecursos ()
         const glm::mat4 vista = _camara.matrizVision();
         const glm::mat4 vp    = _camara.matrizVisionProyeccion();
 
-        // ---- Alambre: una unica pasada, sin iluminacion ----
+        // Alambre: una unica pasada, sin iluminacion
         if (alambre)
         {
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -223,7 +220,7 @@ void Renderer::liberarRecursos ()
             return;
         }
 
-        // ---- Solido: una pasada por luz encendida ----
+        //Solido: una pasada por luz encendida
         bool primeraPasada = true;
         for (const Luz& l : _luces)
         {
@@ -234,7 +231,7 @@ void Renderer::liberarRecursos ()
 
             if (primeraPasada)
             {
-                // Sustituye lo que hay en el framebuffer (alfa = 1)
+                // Sustituye lo que hay en el framebuffer
                 glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             }
             else
@@ -248,7 +245,7 @@ void Renderer::liberarRecursos ()
             primeraPasada = false;
         }
 
-        // ---- Ninguna luz encendida: modelos negros en vez de desaparecer ----
+        //Ninguna luz encendida: modelos negros en vez de desaparecer
         if (primeraPasada)
         {
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -417,7 +414,8 @@ void Renderer::wakeUp (WindowType t, ...)
             cambiaColorAlambre(color);
             break;
         }
-                case WindowType::LightAdd:
+        //añadir luces
+        case WindowType::LightAdd:
         {
             va_list args;
             va_start(args, t);
@@ -426,6 +424,7 @@ void Renderer::wakeUp (WindowType t, ...)
             anadeLuz(Luz(static_cast<TipoLuz>(tipo)));
             break;
         }
+        //eliminar luces
         case WindowType::LightRemove:
         {
             va_list args;
@@ -435,6 +434,7 @@ void Renderer::wakeUp (WindowType t, ...)
             eliminaLuz(indice);                  // lanza out_of_range si el indice no vale
             break;
         }
+        //modifica las luces, se envian luces enteras como punteros
         case WindowType::LightModify:
         {
             va_list args;
@@ -622,6 +622,7 @@ void Renderer::creaTriangulo ()
      */
         void Renderer::aplicaLuz (const Luz& l, const glm::mat4& vista)
     {
+        //activa todo
         if (!_shaderProgram->activarSubrutina(GL_FRAGMENT_SHADER, nombreSubrutina(l.getTipo())))
         {
             _shaderProgram->activarSubrutina(GL_FRAGMENT_SHADER, "colorSolido");  // pag07
@@ -631,7 +632,7 @@ void Renderer::creaTriangulo ()
         _shaderProgram->setUniform("uId", l.getId());
         _shaderProgram->setUniform("uIs", l.getIs());
 
-        // Direccion protegida contra el vector nulo (normalize(0) daria NaN)
+        // por si la normal va a la inversa
         glm::vec3 direccion = l.getDireccion();
         if (glm::length(direccion) < 1e-6f)
         {
@@ -640,6 +641,7 @@ void Renderer::creaTriangulo ()
 
         // Posicion: es un PUNTO (w = 1), le afecta la traslacion de la camara.
         // Direccion: es un VECTOR, solo le afecta la rotacion (parte 3x3).
+        //calculamos todo en espacio de vision
         const glm::vec3 posicionVision  = glm::vec3(vista * glm::vec4(l.getPosicion(), 1.0f));
         const glm::vec3 direccionVision = glm::normalize(glm::mat3(vista) * direccion);
 

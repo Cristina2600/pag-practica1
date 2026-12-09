@@ -9,7 +9,7 @@ in SalidaVS
 
 out vec4 colorFragmento;
 
-// ---- Material del modelo ----
+//Material del modelo 
 uniform vec3  uKa;   // reflexion ambiente
 uniform vec3  uKd;   // reflexion difusa
 uniform vec3  uKs;   // reflexion especular
@@ -20,7 +20,7 @@ uniform float uKc;             // atenuacion: coeficiente constante
 uniform float uKl;             // atenuacion: coeficiente lineal
 uniform float uKq;             // atenuacion: coeficiente cuadratico
 
-// ---- Luz que se esta procesando en esta pasada (en espacio de vision) ----
+// Luz que se esta procesando en esta pasada (en espacio de vision) 
 uniform vec3  uIa;
 uniform vec3  uId;
 uniform vec3  uIs;
@@ -32,6 +32,7 @@ uniform float uS;              // exponente de bordes suaves del foco
 uniform vec3  uColorAlambre;
 
 // Tipo de la subrutina y uniform que representa la implementacion elegida
+
 subroutine vec3 fCalcularColor ();
 subroutine uniform fCalcularColor uMetodoColorElegido;
 
@@ -43,8 +44,8 @@ vec3 normalVisible ()
     return gl_FrontFacing ? n : -n;
 }
 
-// Reflexion difusa + especular para una direccion l hacia la luz,
-// con la misma forma que las diapositivas
+// Reflexion difusa + especular para una direccion l hacia la luz
+
 vec3 difusaYEspecular ( vec3 l, vec3 n, vec3 v )
 {
     vec3 r = reflect ( -l, n );
@@ -69,6 +70,7 @@ vec3 sinLuz ()
 {
     return vec3 ( 0.0 );
 }
+//subrutinas por cada una de las luces
 
 subroutine ( fCalcularColor )
 vec3 luzAmbiente ()
