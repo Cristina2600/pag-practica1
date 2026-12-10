@@ -13,6 +13,7 @@
 #include <map>
 #include "Luz.h"
 #include "Textura.h"
+#include <iterator>
 
 
 namespace PAG
@@ -118,6 +119,11 @@ namespace PAG
             //metodos para las texturas
             void cargaTextura (const std::string& ruta);
             void asignaTextura (int indice, const std::string& ruta);
+             //consultas en la interfaz
+            int numTexturas () const;
+            std::string nombreTextura (int i) const;
+            std::string texturaAsignada (int indice) const;   // devuelve el valor "" si no tiene
+            bool modeloTieneUV (int indice) const;
 
         };
 }

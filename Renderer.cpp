@@ -451,6 +451,25 @@ void Renderer::wakeUp (WindowType t, ...)
             modificaLuz(indice, copia);          // lanza out_of_range si el indice no vale
             break;
         }
+        case WindowType::TextureLoad:
+        {
+            va_list args;
+            va_start(args, t);
+            const std::string ruta = va_arg(args, const char*);   
+            va_end(args);
+            cargaTextura(ruta);
+            break;
+        }
+        case WindowType::TextureAssign:
+        {
+            va_list args;
+            va_start(args, t);
+            const int indice = va_arg(args, int);
+            const std::string ruta = va_arg(args, const char*);   // el orden debe ser el mismo que al enviar
+            va_end(args);
+            asignaTextura(indice, ruta);   // ruta vacia = quitar textura
+            break;
+        }
     }
 }
 
@@ -743,4 +762,32 @@ void Renderer::creaTriangulo ()
         return _shaderProgram->activarSubrutina(GL_FRAGMENT_SHADER, "uMetodoColorElegido",
                                                 implementacion);
     }
+
+ //estas son las consultas para la interfaz   
+int Renderer::numTexturas () const
+{
+    return static_cast<int>(_texturas.size());
+}
+
+// std::map esta ordenado por ruta
+std::string Renderer::nombreTextura (int i) const
+{
+    if (i < 0 || i >= numTexturas())
+    {
+        throw std::out_of_range("Renderer::nombreTextura: indice fuera de rango");
+    }
+    auto it = _texturas.begin();
+    std::advance(it, i);
+    return it->first;
+}
+
+std::string Renderer::texturaAsignada (int indice) const
+{
+    return materialModelo(indice).getTextura();
+}
+
+bool Renderer::modeloTieneUV (int indice) const
+{
+    return modelo(indice).tieneCoordenadasTextura();
+}
 }

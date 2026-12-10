@@ -124,9 +124,15 @@ namespace PAG
                     _ventanaMaterial.DibujarContenido();
                     ImGui::TreePop();
                 }
+                
                 if (ImGui::TreeNode("Visualizacion"))
                 {
                     dibujarSeccionVisualizacion();
+                    ImGui::TreePop();
+                }
+                if (ImGui::TreeNode("Texturas"))           
+                {
+                    _ventanaTexturas.dibujarContenido();
                     ImGui::TreePop();
                 }
                 if (ImGui::TreeNode("Luces"))
@@ -153,6 +159,7 @@ namespace PAG
 
         // El selector de archivos es una ventana flotante propia: va FUERA del panel
         _ventanaModelos.dibujarSelector();
+        _ventanaTexturas.dibujarSelector();
     }
 
     // ------------------------------------------------------------------
@@ -268,6 +275,9 @@ namespace PAG
         ImGui::SameLine();
         cambiado |= ImGui::RadioButton("Solido", &_modoVisualizacion,
                                        static_cast<int>(ModoVisualizacion::Solido));
+        ImGui::SameLine();
+        cambiado |= ImGui::RadioButton("Textura", &_modoVisualizacion,      // CAMBIO P9
+                                       static_cast<int>(ModoVisualizacion::Textura));
 
         if (cambiado)
         {
@@ -315,6 +325,7 @@ namespace PAG
         _ventanaTransformaciones.addListener(listener);  //registramos los listeners para amnejar lo cambios en transformaciones 
         _ventanaMaterial.addListener(listener);
         _ventanaLuces.addListener(listener);
+        _ventanaTexturas.addListener(listener);
     }
 
     /**

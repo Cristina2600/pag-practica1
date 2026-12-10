@@ -28,7 +28,10 @@ namespace PAG
         //luces de la escena
         LightAdd,      // int tipo (TipoLuz)
         LightRemove,   // int indice
-        LightModify    // int indice + const Luz* (la luz completa ya editada)
+        LightModify,  // int indice + const Luz* (la luz completa ya editada)
+        //texturas
+        TextureLoad,    // const char* ruta del PNG
+        TextureAssign   // int indice de modelo + const char* ruta ("" = ninguna)
     };
 }
 
