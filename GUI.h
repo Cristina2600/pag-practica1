@@ -13,6 +13,7 @@
 #include "ModeloVisualizacion.h"
 #include "LightWindow.h"
 #include "TextureWindow.h"
+#include "EntornoWindow.h"
 struct GLFWwindow; //forward declaration, es solo para declarar la funcion inicializar más abajo
 
 #include "Listener.h" //vamos a necesitar un vector de objetos que escuchen los cambios 
@@ -52,6 +53,7 @@ namespace PAG //vamos a usar siempre nuestro espacio de nombres
             LightWindow _ventanaLuces;
             //para las texturas
             TextureWindow _ventanaTexturas;
+            EntornoWindow _ventanaEntorno;
             //el modo de visualizacion tendrá dos enteros, por defecto solido
             int _modoVisualizacion = static_cast<int>(ModoVisualizacion::Solido); 
             

@@ -146,6 +146,7 @@ void Renderer::liberarRecursos ()
     _luces.clear();
     //las texturas se liberan tambien
     _texturas.clear();
+    _skybox.liberar(); //como es parecido a una textura, tambien se libera
 }
     /**
      * consulta el unico objeto que hay
@@ -197,9 +198,13 @@ void Renderer::liberarRecursos ()
     void Renderer::refrescar ()
     {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        //tenemos que calcular las matrices de vision para poder calcular el skybox desde el inicio
+        const glm::mat4 vista = _camara.matrizVision();
+        const glm::mat4 vp    = _camara.matrizVisionProyeccion();
 
         if (!_shaderProgram->estaCargado())
         {
+            dibujaSkybox(vista); //aunque no haya modelos vamos a ver el cielo
             return;
         }
 
@@ -208,8 +213,6 @@ void Renderer::liberarRecursos ()
         const bool alambre = (_modo == ModoVisualizacion::Alambre);
         glPolygonMode(GL_FRONT_AND_BACK, alambre ? GL_LINE : GL_FILL);
 
-        const glm::mat4 vista = _camara.matrizVision();
-        const glm::mat4 vp    = _camara.matrizVisionProyeccion();
 
         // Alambre: una unica pasada, sin iluminacion
         if (alambre)
@@ -256,6 +259,7 @@ void Renderer::liberarRecursos ()
             }
             dibujaModelos(vista, vp);
         }
+        dibujaSkybox(vista);
     }
 
     /**
@@ -468,6 +472,16 @@ void Renderer::wakeUp (WindowType t, ...)
             const std::string ruta = va_arg(args, const char*);   // el orden debe ser el mismo que al enviar
             va_end(args);
             asignaTextura(indice, ruta);   // ruta vacia = quitar textura
+            break;
+        }
+        case WindowType::Skybox:
+        {
+            va_list args;
+            va_start(args, t);
+            const int activo = va_arg(args, int);
+            va_end(args);
+
+            activaSkybox(activo != 0);
             break;
         }
     }
@@ -790,4 +804,39 @@ bool Renderer::modeloTieneUV (int indice) const
 {
     return modelo(indice).tieneCoordenadasTextura();
 }
+//metodos para el skybox
+
+
+    //primero dibujamos el skybox con su shader, el cielo se suma al fondo, no lo reemplaza 
+    void Renderer::dibujaSkybox (const glm::mat4& vista)
+    {
+        if (!_skyboxVisible || !_skybox.estaCargado())
+        {
+            return;
+        }
+
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        glDisable(GL_BLEND);
+        _skybox.dibujar(vista, _camara.matrizProyeccion());
+        glEnable(GL_BLEND);
+
+        if (_shaderProgram->estaCargado())
+        {
+            _shaderProgram->activar();   // dejamos activo el shader de los modelos
+        }
+    }
+
+    void Renderer::activaSkybox (bool activo)
+    {
+        if (activo && !_skybox.estaCargado())
+        {
+            _skybox.cargar("textures/skybox");   // si falla lanza y _skyboxVisible no cambia
+        }
+        _skyboxVisible = activo;
+    }
+
+    bool Renderer::skyboxActivo () const
+    {
+        return _skyboxVisible;
+    }
 }

@@ -140,6 +140,11 @@ namespace PAG
                     ImGui::TextUnformatted("Pendiente: se anadiran con la iluminacion");
                     ImGui::TreePop();
                 }
+                if (ImGui::TreeNode("Entorno"))
+                {
+                    _ventanaEntorno.dibujarContenido();
+                    ImGui::TreePop();
+                }
                 ImGui::PopID();
             }
 
@@ -162,10 +167,7 @@ namespace PAG
         _ventanaTexturas.dibujarSelector();
     }
 
-    // ------------------------------------------------------------------
-    // Secciones del panel (solo controles, sin Begin/End)
-    // ------------------------------------------------------------------
-
+  //solo los controles del panel
     void GUI::dibujarSeccionFondo ()
     {
         if (ImGui::ColorEdit3("Actual", _bgColorPicker)) //colorEdit3 devuelve true cuando el usuario cambia el color
@@ -295,7 +297,6 @@ namespace PAG
         }
     }
 
-    // ------------------------------------------------------------------
 
    //esto NO DIBUJA NADA solo calcula vertices y todo lo que hemos definido anteriormente, esto llama a opengl para que lo pinte
     void GUI::renderizar ()
@@ -326,6 +327,7 @@ namespace PAG
         _ventanaMaterial.addListener(listener);
         _ventanaLuces.addListener(listener);
         _ventanaTexturas.addListener(listener);
+        _ventanaEntorno.addListener(listener);
     }
 
     /**

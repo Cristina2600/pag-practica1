@@ -31,8 +31,11 @@ namespace PAG
         LightModify,  // int indice + const Luz* (la luz completa ya editada)
         //texturas
         TextureLoad,    // const char* ruta del PNG
-        TextureAssign   // int indice de modelo + const char* ruta ("" = ninguna)
-    };
-}
+        TextureAssign,  // int indice de modelo + const char* ruta ("" = ninguna)
+        Skybox,
+        ModelEnvironment,
+        Shadows
+        };
+}   
 
 #endif //WINDOWTYPE_H

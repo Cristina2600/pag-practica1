@@ -13,6 +13,7 @@
 #include <map>
 #include "Luz.h"
 #include "Textura.h"
+#include "Skybox.h"
 #include <iterator>
 
 
@@ -65,6 +66,10 @@ namespace PAG
             const Textura* texturaDe (const Model& m) const;
             bool elegirCalculoColor (const std::string& implementacion);
 
+            //atributos necesarios para nuestro skybox
+            Skybox _skybox;
+            bool _skyboxVisible = false; //por defecto está apagado
+            void dibujaSkybox (const glm::mat4& vista);
 
         public:
             virtual ~Renderer (); //destructor virtual, lo necesita virtual porque hereda de listener y el si va a tener destructor virtual
@@ -124,6 +129,9 @@ namespace PAG
             std::string nombreTextura (int i) const;
             std::string texturaAsignada (int indice) const;   // devuelve el valor "" si no tiene
             bool modeloTieneUV (int indice) const;
+            //metodos para el skybox, funciona parecido a la textura
+            void activaSkybox (bool activo);
+            bool skyboxActivo () const;
 
         };
 }
