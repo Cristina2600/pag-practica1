@@ -532,3 +532,108 @@ cuadrático. Detalles de la implementación:
 ## Diagrama de clases
 
 ![alt text](UML-P8.png)
+
+
+# Práctica 9: Texturas
+
+## Cambios realizados respecto a la Práctica 8
+- Hemos creado la clase textura que mediante LodePong carga una imagen en png, tenemos un metodo para darle la vuelta y
+  creamos la textura con la imagen en Opengl creando un objeto y dandole una unidad de textura
+- En model tenemos las coordenadas de la textura ya que estas se aplican sobre los modelos por lo que usamos un VBO nuevo y ademas guardamos si el modelo tiene ya coordenadas de textura o no
+- En material hemos guardado el nombre de la ruta de su textura
+- En renderer hemos declarado un mapa con clave la ruta de la textura y el valor esta para almacenarlas y asi poder recorrerar
+- En modoVisualizacion tenemos alambre, solido y ahora textura
+- Hemos creado los shaders correpondientes a la practica añadiendo las coordenadas de texturas en el apartado de la interfaz, un sampler2D y una segunda subrutina que dejará seleccionar el color base ya sea de textura o material
+- ShaderProgram admite varios uniforms de subrutinas con 3 parametros
+- En WindowType tenemos los botones para cargar, asignar las texturas y su propia ventana
+- Apartado extra: definimos un skybox con su clase, shaders propios y la clase para su ventana
+
+## Carga de la imagen
+
+`Textura::cargar` decodifica el PNG con `lodepng::decode`, devolviendo los píxeles en RGBA de 8 bits. En PNG
+se guarda la primera fila arriba, mientras que OpenGL espera el origen de las coordenadas de textura abajo, así que usamos el metodo para darle la vuelta antes de subirla a la GPU. 
+
+La decodificación se hace antes de llegar a opengl: si el fichero no existe o está corrupto, se lanza una excepción y no queda ningún recurso a medias.
+
+
+## Coordenadas de textura en los modelos
+
+`Model` lee `mTextureCoords[0]` de cada malla de Assimp y las guarda en un VBO nuevo (atributo 2, dos `float`) junto a
+las posiciones y las normales.
+
+- Si una malla **no trae coordenadas**, se rellenan con (0, 0) para que los tres VBO tengan el mismo número de
+  vértices. El modelo lo recuerda en `_tieneCoordTex`.
+- `aiProcess_JoinIdenticalVertices` solo une los vértices que son idénticos en **todos** sus atributos, así que no
+  borra las costuras de la textura.
+- El triángulo de prueba lleva coordenadas (0, 0), (1, 0) y (0.5, 1).
+- Los VBO se liberan en `liberar()` y se recrean en cada carga, como el resto de buffers.
+
+## Shaders y subrutinas
+
+`pag09-fs.glsl` tiene **dos uniforms de subrutina**, cada uno con su tipo:
+
+1. `uniformEleccionColor` (tipo `fElegirColor`): elige el color base del fragmento.
+
+2. `uMetodoColorElegido` (tipo `fCalcularColor(vec4 colorDePartida)`): elige el calculo de iluminacion
+
+
+## Integración con el material y el renderer
+
+- `Material` guarda solo el **nombre de la textura**, no el objeto. Así sigue siendo copiable por valor para que varios modelos pueden compartir la misma textura.
+- `Renderer` es el único propietario de las texturas y las libera en `liberarRecursos`.
+- `cargaTextura(ruta)` no vuelve a cargar una textura que ya está en la biblioteca. `asignaTextura(indice, ruta)` lanza
+  `std::invalid_argument` si la ruta no está cargada y quita la textura si la ruta es la cadena vacía. Parte del
+  material actual del modelo para no perder el resto de sus propiedades.
+- Se dibuja la textura solo si el modo es `Textura`, el modelo tiene
+  coordenadas de textura y su material tiene una textura cargada. En cualquier otro caso se dibuja con su material,
+  sin error.
+- En `dibujaModelos`, para cada modelo, se activa la textura, se envían `uTextura` y `uTexturado` y se elige
+  `colorTextura` o `colorMaterial` con `activarSubrutina`, seguido de `aplicarSubrutinas`.
+- La subrutina de la luz se elige en `aplicaLuz` con el mismo mecanismo (`elegirCalculoColor`), así que el cálculo de
+  iluminación y el color base son decisiones independientes.
+
+
+## Decisiones de diseño
+
+- **Biblioteca de texturas en el `Renderer`**, usamos claves como rutas ya que cada textura es unica, se carga una vez aunque  no se use
+- **El material guarda un nombre, no un puntero:** no hay punteros colgantes si se elimina una textura ni dueños
+  compartidos que gestionar.
+- **Dos subrutinas independientes** (color base e iluminación), tal como sugiere el apéndice del guion: añadir un
+  nuevo origen de color no obliga a duplicar los cuatro tipos de luz.
+- **Sin error si falta algo para texturizar:** un modelo sin coordenadas o sin textura asignada se dibuja con su
+  material, de modo que cambiar al modo `Textura` nunca rompe la escena.
+- **Fuerte garantía de excepciones** en la carga: primero se decodifica la imagen y solo después se crean los objetos
+  OpenGL.
+
+### Limitaciones
+
+- Solo se cargan imágenes PNG (LodePNG).
+- Cada modelo usa **una sola textura**, aunque tenga varias mallas. La textura se aplica por modelo, no por malla.
+- La textura sustituye al color del material (`Kd` y `Ka`) pero no se mezcla con él.
+
+
+## Apartados extra
+
+### 1. Skybox con cube mapping
+
+Definimos el skybox que es un cubo que envuelve toda la escena con su propio shader y su textura formada por 6 imagenes para completar el cubo. 
+
+- **`Skybox`** posee los recursos de la GPU (VAO y VBO del cubo, y la textura `GL_TEXTURE_CUBE_MAP`) 
+- El metodo para cargar el skybox lee seis ficheros `right`, `left`, `top`, `bottom`, `front` y `back` de
+  `textures/skybox`, en el orden de las constantes de OpenGL (`GL_TEXTURE_CUBE_MAP_POSITIVE_X + i`: +X, -X, +Y, -Y,
+  +Z, -Z). Las seis deben tener el mismo tamaño. Primero se decodifican todas las imágenes y se carga el shader, y
+  solo después se crean los objetos OpenGL, de modo que si algo falla no queda nada a medias y se lanza una
+  excepción. 
+  -En este caso no tenemos que darle la vuelta a la textura ya que tiene el origen arriba.
+- el vertex shader escribe `gl_Position = pos.xyww`. Tras la división por `w`, `z/w` vale 1:
+  el cielo queda siempre en el plano más lejano.
+- **Sin traslación:** a la matriz de vista se le quita la traslación (`mat4(mat3(vista))`), para que el cielo no se
+  acerque ni se aleje cuando la cámara se mueve: solo gira con ella.
+- Se dibuja el ultimo ya que al estar en z=1  no necesita calcular que hay delante.
+- Usamos el blending aditivo, y el cielo se sumaría al fondo en lugar de sustituirlo. `dibujaSkybox` lo desactiva mientras dibuja y lo vuelve a activar después. Después deja activo el shader de los modelos.
+-Definimos entornowindow para dibujar la casilla del skybox 
+  `WindowType::Skybox` (un `int`). La primera vez que se activa se cargan las seis caras; si falla (falta un fichero),
+  el error aparece en la ventana de mensajes y la casilla se desmarca. En modo alambre no se dibuja.
+
+## Diagrama de clases
+![alt text](UML-P9.png)
