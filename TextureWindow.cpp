@@ -93,6 +93,26 @@ namespace PAG
             }
             ImGui::EndCombo();
         }
+        // combo del mapa de normales : la posicion 0 es "(ninguno)"
+        const std::string asignadaN = r.mapaNormalesAsignado(_modeloElegido); //guardamos la asignada
+        const std::string vistaN = asignadaN.empty() ? "(ninguno)" : asignadaN;
+        if (ImGui::BeginCombo("Mapa de normales", vistaN.c_str()))
+        {
+            if (ImGui::Selectable("(ninguno)##nm", asignadaN.empty()))
+            {
+                notificarNormales(_modeloElegido, ""); //si no hay mapa de normales asignada
+            }
+            for (int i = 0; i < nTex; ++i)
+            {
+                const std::string nombre = r.nombreTextura(i);
+                const std::string etiqueta = nombre + "##nm" + std::to_string(i);
+                if (ImGui::Selectable(etiqueta.c_str(), nombre == asignadaN))
+                {
+                    notificarNormales(_modeloElegido, nombre);
+                }
+            }
+            ImGui::EndCombo();
+        }
     }
 
     //se usa display() una vez por fotograma
@@ -134,6 +154,21 @@ namespace PAG
             for (Listener* l : _listeners)
             {
                 l->wakeUp(WindowType::TextureAssign, indice, ruta.c_str());
+            }
+        }
+        catch (const std::exception& e)
+        {
+            GUI::getInstancia().aniadirMensaje(e.what());
+        }
+    }
+//metodo simple para notificar los cambios en las normales 
+        void TextureWindow::notificarNormales (int indice, const std::string& ruta)
+    {
+        try
+        {
+            for (Listener* l : _listeners)
+            {
+                l->wakeUp(WindowType::NormalMapAssign, indice, ruta.c_str());
             }
         }
         catch (const std::exception& e)

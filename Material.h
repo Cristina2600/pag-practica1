@@ -21,6 +21,7 @@ namespace PAG
             glm::vec3 _especular = glm::vec3(1.0f);
             float _exponente     = 32.0f;
             std::string _textura;   // clave de la textura en la biblioteca del Renderer ("" = sin textura)
+            std::string _texturaNormales; //esta es la ruta de las normales
 
         public:
             Material () = default;
@@ -43,6 +44,11 @@ namespace PAG
             const std::string& getTextura () const { return _textura; }
             void setTextura (const std::string& t) { _textura = t; }
             bool tieneTextura () const             { return !_textura.empty(); }
+
+            //metodos para todas las normales 
+            const std::string& getTexturaNormales () const { return _texturaNormales; }
+            void setTexturaNormales (const std::string& ruta) { _texturaNormales = ruta; }
+            bool tieneTexturaNormales () const { return !_texturaNormales.empty(); } //hay que verificar que ya existan las normales
     };
 }
 

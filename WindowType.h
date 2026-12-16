@@ -34,7 +34,8 @@ namespace PAG
         TextureAssign,  // int indice de modelo + const char* ruta ("" = ninguna)
         Skybox,
         ModelEnvironment,
-        Shadows
+        Shadows,
+        NormalMapAssign
         };
 }   
 

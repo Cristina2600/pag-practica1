@@ -29,6 +29,7 @@ namespace PAG
             void addListener (Listener* listener);
             void dibujarContenido ();   // dentro del panel
             void dibujarSelector ();    // ventana flotante, FUERA del panel
+            void notificarNormales (int indice, const std::string& ruta); //metodo para llamar los mapas de normales 
     };
 }
 

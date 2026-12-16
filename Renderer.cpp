@@ -484,6 +484,17 @@ void Renderer::wakeUp (WindowType t, ...)
             activaSkybox(activo != 0);
             break;
         }
+        case WindowType::NormalMapAssign:
+        {
+            va_list args;
+            va_start(args, t);
+            int idx = va_arg(args, int);
+            const char* ruta = va_arg(args, const char*);
+            std::string r = ruta;      
+            va_end(args);
+            asignaMapaNormales(idx, r); //indices de los mapas de normales
+            break;
+        }
     }
 }
 
@@ -717,7 +728,7 @@ void Renderer::creaTriangulo ()
             _shaderProgram->setUniform("uNs", mat.getExponente());
             _shaderProgram->setUniform("uColorDifuso", mat.getDifuso());   // compatibilidad con pag07
 
-            // --- CAMBIO P9: color de partida, textura o material (subrutina elegirColor) ---
+            // color de partida, textura o material (subrutina elegirColor) ---
             const Textura* tex = texturaDe(*m);                    // nullptr si no hay que texturizar
             if (tex != nullptr)
             {
@@ -838,5 +849,22 @@ bool Renderer::modeloTieneUV (int indice) const
     bool Renderer::skyboxActivo () const
     {
         return _skyboxVisible;
+    }
+    //teniendo material en un modelo le damos un mapa de normales ya cargados en la biblioteca
+    void Renderer::asignaMapaNormales (int indice, const std::string& ruta)
+    {
+        if (!ruta.empty() && _texturas.count(ruta) == 0)
+        {
+            throw std::invalid_argument("El mapa de normales '" + ruta + "' no esta cargado"); //verificamos que esté cargada la textura de las normales
+        }
+        Model& m = modelo(indice);          // lanza out_of_range si el indice no vale
+        Material mat = m.getMaterial();     // parte del material actual
+        mat.setTexturaNormales(ruta);       // "" = quitar el mapa
+        m.setMaterial(mat);
+    }
+
+    const std::string& Renderer::mapaNormalesAsignado (int indice) const
+    {
+        return modelo(indice).getMaterial().getTexturaNormales();
     }
 }
