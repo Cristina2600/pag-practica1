@@ -13,17 +13,28 @@ namespace
     /**
      * Anade al final de los arrays los vertices e indices de UNA malla de Assimp.
      * Como todas las mallas acaban en un unico VAO, los indices de cada malla hay
-     * que desplazarlos tantos vertices como ya hubiera
+     * que desplazarlos tantos vertices como ya hubiera.
+     * tieneCoordTex y tieneTangentes se ponen a true (nunca a false) si esta malla
+     * trae datos reales de ese tipo.
      */
-        bool procesarMalla (const aiMesh* malla,
+    void procesarMalla (const aiMesh* malla,
                         std::vector<GLfloat>& posiciones,
                         std::vector<GLfloat>& normales,
                         std::vector<GLfloat>& coordTex,
-                        std::vector<GLuint>& indices)
+                        std::vector<GLfloat>& tangentes,
+                        std::vector<GLfloat>& bitangentes,
+                        std::vector<GLuint>& indices,
+                        bool& tieneCoordTex,
+                        bool& tieneTangentes)
     {
-        //esto es para ver cuantos vertices hay y desplazarnos todos esos para iniciar la malla 
-        const GLuint desplazamiento = static_cast<GLuint>(posiciones.size() / 3);//cuantos triangulos hay
+        // cuantos vertices hay ya, para desplazar los indices de esta malla
+        const GLuint desplazamiento = static_cast<GLuint>(posiciones.size() / 3);
         const bool tieneUV = malla->HasTextureCoords(0);   // primer juego de UV
+        // Si hay tangentes, tambien hay bitangentes (Assimp las genera juntas)
+        const bool tieneTg = malla->HasTangentsAndBitangents();
+
+        if (tieneUV) { tieneCoordTex = true; }
+        if (tieneTg) { tieneTangentes = true; }
 
         for (unsigned int v = 0; v < malla->mNumVertices; ++v)
         {
@@ -32,7 +43,7 @@ namespace
             posiciones.push_back(p.y);
             posiciones.push_back(p.z);
 
-            // La normal se envia TAL CUAL: la iluminacion la necesita en [-1,1]
+            //aqui tenemos las normales
             if (malla->HasNormals())
             {
                 const aiVector3D& n = malla->mNormals[v];
@@ -46,8 +57,8 @@ namespace
                 normales.push_back(0.0f);
                 normales.push_back(1.0f);
             }
-            // Coordenadas de textura: siempre 2 floats por vertice para que los
-            // tres VBO tengan el mismo numero de vertices
+
+            // estas son coordenadas de textura, con 2 floats por vertice
             if (tieneUV)
             {
                 const aiVector3D& t = malla->mTextureCoords[0][v];
@@ -59,10 +70,28 @@ namespace
                 coordTex.push_back(0.0f);
                 coordTex.push_back(0.0f);
             }
+
+            // Tangente y bitangente, siempre 3 floats cada una por vertice
+            if (tieneTg)
+            {
+                const aiVector3D& t = malla->mTangents[v];
+                tangentes.push_back(t.x);
+                tangentes.push_back(t.y);
+                tangentes.push_back(t.z);
+
+                const aiVector3D& b = malla->mBitangents[v];
+                bitangentes.push_back(b.x);
+                bitangentes.push_back(b.y);
+                bitangentes.push_back(b.z);
+            }
+            else
+            {
+                tangentes.push_back(1.0f);  tangentes.push_back(0.0f);  tangentes.push_back(0.0f);
+                bitangentes.push_back(0.0f); bitangentes.push_back(1.0f); bitangentes.push_back(0.0f);
+            }
         }
 
-
-        for (unsigned int f = 0; f < malla->mNumFaces; ++f) //trabajamos las caras que define la malla
+        for (unsigned int f = 0; f < malla->mNumFaces; ++f)   // las caras de la malla
         {
             const aiFace& cara = malla->mFaces[f];
             if (cara.mNumIndices != 3)  // tras aiProcess_Triangulate solo deberian quedar triangulos
@@ -74,8 +103,6 @@ namespace
                 indices.push_back(cara.mIndices[j] + desplazamiento);
             }
         }
-         return tieneUV;
-    
     }
 
         /**
@@ -121,24 +148,27 @@ namespace
         }
     }
 
-    /// Recorre el arbol de nodos de Assimp procesando las mallas de cada nodo
-        void procesarNodo (const aiNode* nodo, const aiScene* escena,
+        /// Recorre el arbol de nodos de Assimp procesando las mallas de cada nodo
+    void procesarNodo (const aiNode* nodo, const aiScene* escena,
                        std::vector<GLfloat>& posiciones,
                        std::vector<GLfloat>& normales,
                        std::vector<GLfloat>& coordTex,
+                       std::vector<GLfloat>& tangentes,
+                       std::vector<GLfloat>& bitangentes,
                        std::vector<GLuint>& indices,
-                        bool& tieneCoordTex)
+                       bool& tieneCoordTex,
+                       bool& tieneTangentes)
     {
         for (unsigned int i = 0; i < nodo->mNumMeshes; ++i)
         {
-            if (procesarMalla(escena->mMeshes[nodo->mMeshes[i]],posiciones, normales, coordTex, indices))
-            {
-                tieneCoordTex = true;
-            }
+            procesarMalla(escena->mMeshes[nodo->mMeshes[i]], posiciones, normales, coordTex,
+                          tangentes, bitangentes, indices, tieneCoordTex, tieneTangentes);
         }
         for (unsigned int i = 0; i < nodo->mNumChildren; ++i)
         {
-                procesarNodo(nodo->mChildren[i], escena, posiciones, normales, coordTex, indices, tieneCoordTex);        }
+            procesarNodo(nodo->mChildren[i], escena, posiciones, normales, coordTex,
+                         tangentes, bitangentes, indices, tieneCoordTex, tieneTangentes);
+        }
     }
     
 }
@@ -154,17 +184,19 @@ namespace PAG
      * Crea el VAO con sus VBOs e IBO a partir de arrays en CPU.
      * El VAO se activa PRIMERO: todo lo que se configura despues queda grabado en el.
      */
-        void Model::crearBuffers (const std::vector<GLfloat>& posiciones,
-                          const std::vector<GLfloat>& normales,
-                          const std::vector<GLfloat>& coordTex,
-                          const std::vector<GLuint>& indices)
+       void Model::crearBuffers (const std::vector<GLfloat>& posiciones,
+                              const std::vector<GLfloat>& normales,
+                              const std::vector<GLfloat>& coordTex,
+                              const std::vector<GLfloat>& tangentes,
+                              const std::vector<GLfloat>& bitangentes,
+                              const std::vector<GLuint>& indices)
     {
         liberar();  // por si el modelo ya tenia geometria
 
         _numIndices = static_cast<GLsizei>(indices.size());
 
         glGenVertexArrays(1, &idVAO);
-        glBindVertexArray(idVAO);
+        glBindVertexArray(idVAO);   // PRIMERO el VAO: todo lo siguiente queda grabado en el
 
         // Atributo 0: posiciones
         glGenBuffers(1, &idVBOPos);
@@ -180,13 +212,26 @@ namespace PAG
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(GLfloat), nullptr);
         glEnableVertexAttribArray(1);
 
-         // Atributo 2: coordenadas de textura (u, v)
+        // Atributo 2: coordenadas de textura (u, v)
         glGenBuffers(1, &idVBOCoordTex);
         glBindBuffer(GL_ARRAY_BUFFER, idVBOCoordTex);
-        glBufferData(GL_ARRAY_BUFFER, coordTex.size() * sizeof(GLfloat),
-                     coordTex.data(), GL_STATIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER, coordTex.size() * sizeof(GLfloat), coordTex.data(), GL_STATIC_DRAW);
         glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(GLfloat), nullptr);
         glEnableVertexAttribArray(2);
+
+        // Atributo 3: tangentes (P10)
+        glGenBuffers(1, &idVBOTangente);
+        glBindBuffer(GL_ARRAY_BUFFER, idVBOTangente);
+        glBufferData(GL_ARRAY_BUFFER, tangentes.size() * sizeof(GLfloat), tangentes.data(), GL_STATIC_DRAW);
+        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(GLfloat), nullptr);
+        glEnableVertexAttribArray(3);
+
+        // Atributo 4: bitangentes (P10)
+        glGenBuffers(1, &idVBOBitangente);
+        glBindBuffer(GL_ARRAY_BUFFER, idVBOBitangente);
+        glBufferData(GL_ARRAY_BUFFER, bitangentes.size() * sizeof(GLfloat), bitangentes.data(), GL_STATIC_DRAW);
+        glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(GLfloat), nullptr);
+        glEnableVertexAttribArray(4);
 
         // Indices (el VAO recuerda este IBO)
         glGenBuffers(1, &idIBO);
@@ -196,30 +241,39 @@ namespace PAG
         glBindVertexArray(0);  // dejamos de modificar este VAO
     }
 
+    //hay que añadir ahora las tangentes y bitangentes de las tangentes     
         void Model::crearTriangulo ()
     {
         std::vector<GLfloat> posiciones = { -.5f, -.5f, 0.0f,
                                              .5f, -.5f, 0.0f,
                                              .0f,  .5f, 0.0f };
-        // Las tres normales apuntan hacia +Z, hacia la camara (el triangulo es plano)
         std::vector<GLfloat> normales   = { 0.0f, 0.0f, 1.0f,
                                             0.0f, 0.0f, 1.0f,
                                             0.0f, 0.0f, 1.0f };
+        std::vector<GLfloat> coordTex   = { 0.0f, 0.0f,
+                                            1.0f, 0.0f,
+                                            0.5f, 1.0f };
+        std::vector<GLfloat> tangentes  = { 1.0f, 0.0f, 0.0f,     // direccion del eje u
+                                            1.0f, 0.0f, 0.0f,
+                                            1.0f, 0.0f, 0.0f };
+        std::vector<GLfloat> bitangentes = { 0.0f, 1.0f, 0.0f,    // direccion del eje v
+                                             0.0f, 1.0f, 0.0f,
+                                             0.0f, 1.0f, 0.0f };
         std::vector<GLuint> indices     = { 0, 1, 2 };
-        std::vector<GLfloat> coordTex = { 0.0f, 0.0f,    // vertice 0 (abajo izquierda)
-                                          1.0f, 0.0f,    // vertice 1 (abajo derecha)
-                                          0.5f, 1.0f };  // vertice 2 (arriba centro)
 
-        crearBuffers(posiciones, normales, coordTex, indices);
-        _tieneCoordTex = true;
-
+        crearBuffers(posiciones, normales, coordTex, tangentes, bitangentes, indices);
+        _tieneCoordTex = true;      // despues de crearBuffers, que llama a liberar()
+        _tieneTangentes = true;
     }
 
         void Model::cargarOBJ (const std::string& ruta)
     {
         Assimp::Importer importador;
         const aiScene* escena = importador.ReadFile(ruta,
-            aiProcess_JoinIdenticalVertices | aiProcess_Triangulate | aiProcess_GenSmoothNormals);
+            aiProcess_JoinIdenticalVertices
+            | aiProcess_Triangulate
+            | aiProcess_GenSmoothNormals
+            | aiProcess_CalcTangentSpace);        
 
         if (escena == nullptr || (escena->mFlags & AI_SCENE_FLAGS_INCOMPLETE) || escena->mRootNode == nullptr)
         {
@@ -229,24 +283,32 @@ namespace PAG
         std::vector<GLfloat> posiciones;
         std::vector<GLfloat> normales;
         std::vector<GLfloat> coordTex;
+        std::vector<GLfloat> tangentes;
+        std::vector<GLfloat> bitangentes;
         std::vector<GLuint> indices;
         bool tieneCoordTex = false;
-        procesarNodo(escena->mRootNode, escena,posiciones, normales, coordTex, indices, tieneCoordTex);
+        bool tieneTangentes = false;
+        procesarNodo(escena->mRootNode, escena, posiciones, normales, coordTex,
+                     tangentes, bitangentes, indices, tieneCoordTex, tieneTangentes);
 
         if (indices.empty())
         {
             throw std::runtime_error("El modelo '" + ruta + "' no contiene triangulos");
         }
-         // Los tres VBO tienen que describir los mismos vertices
-        if (coordTex.size() / 2 != posiciones.size() / 3)
+        // Todos los VBO tienen que describir los mismos vertices
+        const size_t nVertices = posiciones.size() / 3;
+        if (coordTex.size() / 2 != nVertices
+            || tangentes.size() / 3 != nVertices
+            || bitangentes.size() / 3 != nVertices)
         {
-            throw std::logic_error("El modelo '" + ruta + "': las coordenadas de textura "
+            throw std::logic_error("El modelo '" + ruta + "': los atributos de vertice "
                                    "no coinciden con el numero de vertices");
         }
 
         normalizarTamano(posiciones, 1.0f);
-        crearBuffers(posiciones, normales, coordTex, indices);
-        _tieneCoordTex = tieneCoordTex;   // despues de crearBuffers, que llama a liberar()
+        crearBuffers(posiciones, normales, coordTex, tangentes, bitangentes, indices);
+        _tieneCoordTex = tieneCoordTex;      // despues de crearBuffers, que llama a liberar()
+        _tieneTangentes = tieneTangentes;
     }
 
     /**
@@ -264,15 +326,16 @@ namespace PAG
     }
 
     /// Borra primero el VAO y despues los buffers (el VAO no borra los buffers por si solo)
-        void Model::liberar ()
+       void Model::liberar ()
     {
-        if (idVAO != 0)       { glDeleteVertexArrays(1, &idVAO);   idVAO = 0; }
-        if (idVBOPos != 0)    { glDeleteBuffers(1, &idVBOPos);     idVBOPos = 0; }
-        if (idVBONormal != 0) { glDeleteBuffers(1, &idVBONormal);  idVBONormal = 0; }
-        if (idVBOCoordTex != 0)  { glDeleteBuffers(1, &idVBOCoordTex);   idVBOCoordTex = 0; }
-        if (idIBO != 0)       { glDeleteBuffers(1, &idIBO);        idIBO = 0; }
+        if (idVAO != 0)           { glDeleteVertexArrays(1, &idVAO);       idVAO = 0; }
+        if (idVBOPos != 0)        { glDeleteBuffers(1, &idVBOPos);         idVBOPos = 0; }
+        if (idVBONormal != 0)     { glDeleteBuffers(1, &idVBONormal);      idVBONormal = 0; }
+        if (idVBOCoordTex != 0)   { glDeleteBuffers(1, &idVBOCoordTex);    idVBOCoordTex = 0; }
+        if (idVBOTangente != 0)   { glDeleteBuffers(1, &idVBOTangente);    idVBOTangente = 0; }
+        if (idVBOBitangente != 0) { glDeleteBuffers(1, &idVBOBitangente);  idVBOBitangente = 0; }
+        if (idIBO != 0)           { glDeleteBuffers(1, &idIBO);            idIBO = 0; }
         _numIndices = 0;
-        _tieneCoordTex = false;
     }
 
     /**

@@ -50,11 +50,20 @@ namespace PAG
             void crearBuffers (const std::vector<GLfloat>& posiciones,
                                const std::vector<GLfloat>& normales,
                                const std::vector<GLfloat>& coordTex,
-                               const std::vector<GLuint>& indices); //estos son los buffers que definen toda la geometria//estos son los buffers que definen toda la geometria
+                               const std::vector<GLfloat>& tangentes,
+                               const std::vector<GLfloat>& bitangentes,
+                               const std::vector<GLuint>& indices
+                                ); //estos son los buffers que definen toda la geometria
+
             void actualizarMatrizModelado (); //funcion auxiliar en privado
 
             //cada modelo va a tener guardado su material
             Material _material;
+
+            //atributos para definir tangentes y bitangentes
+            GLuint idVBOTangente = 0;     
+            GLuint idVBOBitangente = 0;   
+            bool _tieneTangentes = false; // tenemos que verificar si hay tangentes de assimp
 
         public:
             Model () = default;
@@ -86,7 +95,8 @@ namespace PAG
             const Material& getMaterial () const;
             void setMaterial (const Material& m);
 
-             bool tieneCoordenadasTextura () const { return _tieneCoordTex; }
+            bool tieneCoordenadasTextura () const { return _tieneCoordTex; }
+            bool tieneTangentes () const { return _tieneTangentes; }
     };
 }
 
